@@ -1,15 +1,43 @@
 // Run with Node.js. Real scene graph, simulated browser and no GPU.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
 const read=f=>fs.readFileSync(__dirname+'/'+f,'utf8')
-const ctx=new Proxy({},{get:(o,k)=>o[k]||(()=>{})})
+const grad=()=>({addColorStop(){}});const ctx=new Proxy({createLinearGradient:grad,createRadialGradient:grad},{get:(o,k)=>o[k]||(()=>{})})
 function el(){return {getContext:()=>ctx,add(){},append(x){x.parentElement=this;globalThis[x.id]=x},blur(){}}}
 Object.assign(globalThis,{assert,process,window:globalThis,innerWidth:1280,innerHeight:720,devicePixelRatio:1,Option:function(){},document:{createElement:el,activeElement:el()},requestAnimationFrame(){},localStorage:{setItem(k,v){this[k]=v},getItem(k){return this[k]}}})
 for(let m of read('index.html').matchAll(/ id="?([\w]+)/g))globalThis[m[1]]=el()
 for(let k of ['keydown','keyup','pointerdown','pointerup','pointermove','blur','pagehide','resize'])globalThis['on'+k]=null
 vm.runInThisContext(read('three.js'))
 THREE.WebGLRenderer=class{shadowMap={};setSize(){} setPixelRatio(){} setRenderTarget(){} render(s){s.updateMatrixWorld()}}
-for(let file of ['world','drive','cockpit','stereo','app'])vm.runInThisContext(read(file+'.js'),{filename:file})
+for(let file of ['world','mountain','drive','cluster','cockpit','stereo','app'])vm.runInThisContext(read(file+'.js'),{filename:file})
 vm.runInThisContext(`
+for(const width of [1024,1148,1280,1920]){
+ for(let steer of [-1,0,1]){
+ car.steer=steer;keys.KeyS=steer===1;car.v=steer
+ innerWidth=width;resize();render(0)
+ const eye=camera.getWorldPosition(new T.Vector3())
+ for(let i=0;i<=24;i++){
+  const angle=2*pi*i/24, radius=i===24?0:.174
+  const point=rotor.localToWorld(new T.Vector3(radius*cos(angle),radius*sin(angle),0))
+  const p=point.clone().project(camera)
+  assert(abs(p.x)<1&&abs(p.y)<.98,'Wheel clipped '+p.y)
+  const hit=new T.Raycaster(eye,point.sub(eye).normalize()).intersectObject(cab,true)[0]
+  assert(hit?.object.parent===rotor||hit?.object.parent.parent===rotor,'Wheel obstructed')
+ }
+ }
+ car.v=0;car.steer=0;keys.KeyS=false
+
+ innerWidth=width;resize();render(0)
+ for(let x of [-.46,-.29,0,.29,.46])for(let y of [-.44,0,.44]){
+  const point=clusterSurface.localToWorld(new T.Vector3(x,y,0))
+  const origin=camera.getWorldPosition(new T.Vector3())
+  const ndc=point.clone().project(camera)
+  assert(abs(ndc.x)<1&&abs(ndc.y)<1)
+  const hit=new T.Raycaster(origin,point.sub(origin).normalize()).intersectObject(cab,true)[0]
+  assert(hit.object===clusterSurface,'Instrument obstructed at '+[width,x,y,hit.object.id])
+ }
+}
+innerWidth=1280;resize();render(0)
+console.log('Wheel rim, hub, instrument sightlines OK')
 let batches=0
 scene.traverse(o=>{if(o.isInstancedMesh){assert(o.material?.isMaterial && o.material.visible,'Invalid batch material: '+o.material);batches++}})
 assert(batches>0)
@@ -92,7 +120,7 @@ for(let i=0;i<54000;i++){
 }
 console.log({clock,moved,near});assert(moved>1)
 opt.density=0;TrafficAI(0);spawn()
-const path=[...nodes.filter(n=>n.x===0&&n.z<=0&&n.z>=-480),...nodes.slice(26)]
+const path=[...nodes.slice(0,baseNodeCount).filter(n=>n.x===0&&n.z<=0&&n.z>=-480),...nodes.slice(26,baseNodeCount)]
 let errors=0,worst=0,length=0
 for(let i=0;i<54000;i++){
  clock+=1/60
@@ -121,4 +149,42 @@ assert(testCar.t<106&&testCar.v<.3)
 clock=0;for(let i=0;i<180;i++)TrafficAI(1/60)
 assert(testCar.t>108)
 console.log("parking, JSON, signals OK")
+opt.mode=0;opt.start=4;opt.density=0;spawn();TrafficAI(0);render(0)
+assert.equal(lights,1);assert(car.z<gateZ)
+returnCity();active=true;press('KeyN');active=false;assert(car.z<gateZ);render(0)
+assert(passBarrier(pass[30].x+15,pass[30].z))
+assert(!passBarrier(pass[44].x+9,pass[44].z))
+assert(inTunnel(420)&&inTunnel(1600)&&!inTunnel(710))
+dest=summit;NavigationSystem();assert.equal(route.at(-1),summit)
+const mountainLength=edges.slice(baseEdgeCount).reduce((sum,e)=>sum+e.l,0)
+console.log('Mountain route metres, summit rise',mountainLength,summit.h)
+for(let s=2;s<2399;s+=4){
+ let q=passSection(s)
+ for(let k of [-1,1]){
+  const x=q.x+k*1.95*q.width
+  assert(!blocked(x,q.z),'Collision at '+s+' '+blocked(x,q.z))
+  const hits=new T.Raycaster(new V(x,q.h+3.8,q.z),new V(0,-1,0),0,5).intersectObjects(scene.children.filter(o=>o!==rig&&o!==outside&&!traffic.some(p=>p.o===o)),true)
+  assert(hits.length&&abs(hits[0].point.y-q.h)<.06,'Road height at '+s+' '+hits[0]?.point.y+' vs '+q.h)
+ }
+}
+for(let way of [1,-1]){
+ let q=passSection(way>0?0:2376)
+ Object.assign(car,{x:q.x+way*1.85,z:q.z,v:0,a:way>0?0:pi,steer:0,gear:'D'})
+ let traveled=0,offset=0
+ for(let j=0;j<32000;j++){
+  let s=gateZ-car.z
+  if(way>0?s>=2376:s<1)break
+  let ahead=passSection(s+way*10)
+  let diff=Math.atan2(ahead.x+way*1.9*ahead.width-car.x,car.z-ahead.z)-car.a
+  let angle=Math.atan2(sin(diff),cos(diff))
+  keys.KeyD=angle>.02;keys.KeyA=angle<-.02;keys.KeyW=car.v<8;keys.KeyS=car.v>9
+  VehiclePhysics(1/60);traveled+=abs(car.v)/60
+  let around=passSection(gateZ-car.z)
+  offset=max(offset,abs(car.x-around.x)/around.width)
+  if(j%300===0){render(.016);assert(abs(rig.position.y-heightAt(car.z)-1.25)<.001)}
+ }
+ console.log('Drive direction / distance / max offset / end station',way,traveled,offset,gateZ-car.z)
+ assert(traveled>2350&&offset<3.6)
+}
+
 `)

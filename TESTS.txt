@@ -1,10 +1,13 @@
 density 2
+Wheel rim, hub, instrument sightlines OK
 LiangZhou sign sightline and lane clearance OK
-Valid material batches 1905
-97 113 306
+Valid material batches 2048
+197 213 306
 R release brake, creep, reverse throttle, moving shift lock and return D OK 7.447464289541273
 GPS/music hit tests, mock playlist playback, seek and wrap OK
 {
+  trip: 572.2892646634375,
+  load: 0.9999999999999996,
   x: 5.25,
   z: -490.28926466343705,
   a: 0,
@@ -12,16 +15,22 @@ GPS/music hit tests, mock playlist playback, seek and wrap OK
   steer: 0,
   gear: 'D'
 }
-{ clock: 899.9999999995101, moved: 1286.2877940742194, near: 0 }
-{ remaining: 0, errors: 0, worst: 0, length: 2486.3171302262685 }
+{ clock: 899.9999999995101, moved: 1327.1781120935307, near: 0 }
+{ remaining: 0, errors: 0, worst: 0, length: 2486.317130226269 }
 parking, JSON, signals OK
+Mountain route metres, summit rise 2608.0615991805644 104.24380520136918
+Drive direction / distance / max offset / end station 1 2579.4238884977626 3.4547858600181702 2376.127237959769
+Drive direction / distance / max offset / end station -1 2578.581334181757 2.9645784915629445 0.9068816226704257
 density 3
+Wheel rim, hub, instrument sightlines OK
 LiangZhou sign sightline and lane clearance OK
-Valid material batches 1905
-97 113 306
+Valid material batches 2048
+197 213 306
 R release brake, creep, reverse throttle, moving shift lock and return D OK 7.447464289541273
 GPS/music hit tests, mock playlist playback, seek and wrap OK
 {
+  trip: 572.2892646634375,
+  load: 0.9999999999999996,
   x: 5.25,
   z: -490.28926466343705,
   a: 0,
@@ -29,6 +38,9 @@ GPS/music hit tests, mock playlist playback, seek and wrap OK
   steer: 0,
   gear: 'D'
 }
-{ clock: 899.9999999995101, moved: 1321.7698216459946, near: 0 }
-{ remaining: 0, errors: 0, worst: 0, length: 2486.3171302262685 }
+{ clock: 899.9999999995101, moved: 1328.9008323322314, near: 0 }
+{ remaining: 0, errors: 0, worst: 0, length: 2486.317130226269 }
 parking, JSON, signals OK
+Mountain route metres, summit rise 2608.0615991805644 104.24380520136918
+Drive direction / distance / max offset / end station 1 2579.4238884977626 3.4547858600181702 2376.127237959769
+Drive direction / distance / max offset / end station -1 2578.581334181757 2.9645784915629445 0.9068816226704257

@@ -1,11 +1,11 @@
 <!doctype html><html lang="zh-Hant"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Free Drive Simulator — 自由駕駛世界</title><link rel=stylesheet href=style.css>
 <body><canvas id="view"></canvas><canvas id="glass"></canvas>
 <div id="hud" hidden><span id="guide"></span>　<button id="settings">暫停　Esc</button></div>
-<section id="panel"><small>◈　FREE DRIVE　 /　 SIMULATOR</small><h1>自由駕駛世界</h1><p id="intro">沿著青禾大道往北，穿過小鎮，去稻田兜風。</p>
+<section id="panel"><small>◈　FREE DRIVE　 /　 SIMULATOR</small><h1>自由駕駛世界</h1><p id="intro">選擇中橫公路，或駕駛時按 N 進入山區。</p>
 <div id="options"></div><button id="go">開始駕駛　 →</button> <button id="resume">繼續上次駕駛</button>
 <details id="stereo"><summary>車內音響與播放清單</summary><p id="songLabel"></p><input type=file id="music" multiple accept="audio/*,.mp3,.wav,.m4a,.ogg"><select id="songList" aria-label="選擇歌曲"></select><audio controls id="radio"></audio><button id="prevSong">上一首</button> <button id="nextSong">下一首</button><div id="volumes"></div></details>
-<details><summary>操作說明</summary>WASD 或方向鍵控制油門、煞車與轉向。空白鍵手煞車，停穩按 R，鬆煞車即慢速倒車，W 加速、S 煞停。停穩再按 R 回 D。P 停車。U 歌單，J 播放／暫停。Q / E 方向燈，H 喇叭，L 車燈，K 遠燈，V 雨刷。拖曳環視，放開回正。B 返回青禾市中心，C 換視角，M 地圖，I 隱藏提示，F 全螢幕，Esc 暫停。導航請點地圖上的路口。</details>
+<details><summary>操作說明</summary>WASD 或方向鍵控制油門、煞車與轉向。空白鍵手煞車，停穩按 R，鬆煞車即慢速倒車，W 加速、S 煞停。停穩再按 R 回 D。P 停車。U 歌單，J 播放／暫停。Q / E 方向燈，H 喇叭，L 車燈，K 遠燈，V 雨刷。拖曳環視，放開回正。N 前往中橫公路，B 返回青禾市中心，C 換視角，M 地圖，I 隱藏提示，F 全螢幕，Esc 暫停。導航請點地圖上的路口。</details>
 <details><summary>車輛參數與街景種子</summary><button id="exportCfg">匯出 JSON</button><p>匯入後會重新載入並回到出發設定。</p><input id="importCfg" type="file" accept=".json"></details>
 <button id="full">全螢幕</button> <button id="restart" hidden>回到出發設定</button></section>
 <section id="atlas" hidden><small>青禾地區　 /　北 ↑</small><h2>點選路口設定目的地</h2><canvas id="chart" width="620" height="620"></canvas><br><button id="plus">＋</button> <button id="minus">－</button> <button id="clearRoute">取消導航</button> <button id="back">返回 M</button></section>
-<script src=three.js></script><script src=world.js></script><script src=drive.js></script><script src=cockpit.js></script><script src=stereo.js></script><script src=app.js></script></body></html>
+<script src=three.js></script><script src=world.js></script><script src=mountain.js></script><script src=drive.js></script><script src=cluster.js></script><script src=cockpit.js></script><script src=stereo.js></script><script src=app.js></script></body></html>

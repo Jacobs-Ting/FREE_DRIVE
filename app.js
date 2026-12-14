@@ -1,4 +1,4 @@
-const fields={mode:['駕駛模式','自由駕駛','都會通勤','療癒兜風','駕訓・倒車入庫','駕訓・路邊停車'],start:['出發地點','青禾市中心','南城住宅區','稻香農路','東側練習場'],car:['車輛','四門轎車','休旅車'],weather:['天候','晴天','陰天','小雨','大雨','霧天'],time:['時間','清晨','上午','正午','黃昏','夜晚','自動循環'],density:['車流','無車','低密度','一般','繁忙'],quality:['畫質','低','中','高']}
+const fields={mode:['駕駛模式','自由駕駛','都會通勤','療癒兜風','駕訓・倒車入庫','駕訓・路邊停車'],start:['出發地點','青禾市中心','南城住宅區','稻香農路','東側練習場','中橫公路・峽谷'],car:['車輛','四門轎車','休旅車'],weather:['天候','晴天','陰天','小雨','大雨','霧天'],time:['時間','清晨','上午','正午','黃昏','夜晚','自動循環'],density:['車流','無車','低密度','一般','繁忙'],quality:['畫質','低','中','高']}
 let saved
 try{saved=JSON.parse(localStorage.getItem('qinghe1'))}catch{}
 const opt=Object.assign({mode:0,start:0,car:0,weather:0,time:1,density:2,quality:1,engine:35,ambient:30,song:45},saved?.opt)
@@ -6,7 +6,7 @@ let active=false,started=false,frame=0,zoom=1,drag=null,last=performance.now(),a
 for(let [k,[label,...list]] of Object.entries(fields)){
  let box=document.createElement('label');box.innerText=label;let s=document.createElement('select');s.id='f'+k;list.forEach(v=>s.add(new Option(v)));s.selectedIndex=opt[k];box.append(s);options.append(box)
  s.onchange=()=>{opt[k]=s.selectedIndex;if(k==='mode'){fstart.selectedIndex=opt.start=[0,1,2,3,3][opt.mode];fdensity.selectedIndex=opt.density=opt.mode>=3?0:opt.mode===2?1:2}
- fstart.disabled=opt.mode>=3;if(!started)spawn();else save();TrafficAI(0);resize();render(0)}}
+ fstart.disabled=opt.mode>=3;if(!started){spawn();intro.innerText=opt.start===4?'中橫公路・峽谷 → 青岩隧道 → 望溪停車灣 → 雲海觀景台':'沿著青禾大道往北，穿過小鎮，去稻田兜風。'}else save();TrafficAI(0);resize();render(0)}}
 let songLevel
 for(let [k,v] of Object.entries({engine:'引擎',ambient:'環境',song:'音樂'})){
  let l=document.createElement('label');l.innerText=v;let r=document.createElement('input');r.type='range';if(k==='song')songLevel=r;r.value=opt[k];r.oninput=()=>{opt[k]=+r.value;radio.volume=opt.song/100};l.append(r);volumes.append(l)}
@@ -18,7 +18,7 @@ function AudioManager(){
  let src=ac.createBufferSource(),filter=ac.createBiquadFilter();src.buffer=b;src.loop=true;noise=ac.createGain();filter.frequency.value=1250;src.connect(filter).connect(noise).connect(ac.destination);src.start();sound()}
 function tone(f,d){if(!ac)return;let o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.001+opt.ambient*.0017;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
 function sound(){motor.frequency.value=rpm/24;volume.gain.value=opt.engine*(keys.KeyW?.002:.0012);noise.gain.value=opt.ambient*(.00016+rain*.002+abs(car.v)*.000065+(keys.KeyS?.0004:0))}
-function spawn(){let [x,z,a]=[[5.25,82,0],[-1.9,-414,pi],[1.8,-491,.13],[146,-310,pi/2]][opt.mode>=3?3:opt.start];Object.assign(car,{x,z,a,v:0,steer:0,gear:'D'});dest=opt.mode===1?nodes.find(n=>n.x===120&&n.z===0):null;clock=0;turn=lights=0;wiper=opt.weather===2||opt.weather===3;warnUntil=0;NavigationSystem()}
+function spawn(){let [x,z,a]=[[5.25,82,0],[-1.9,-414,pi],[1.8,-491,.13],[146,-310,pi/2],passStart()][opt.mode>=3?3:opt.start];Object.assign(car,{trip:0,load:0,x,z,a,v:0,steer:0,gear:'D'});dest=opt.mode===1?nodes.find(n=>n.x===120&&n.z===0):null;clock=0;turn=0;lights=z<gateZ?1:0;wiper=opt.weather===2||opt.weather===3;warnUntil=0;NavigationSystem()}
 function save(){if(!started)return;try{localStorage.setItem('qinghe1',JSON.stringify({car,opt,clock,dest:dest?.id,lights,wiper}))}catch{warn('瀏覽器未允許儲存')}}
 exportCfg.onclick=()=>{
  let a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(vehicleProfile(cfg),null,2)],{type:'application/json'}))
@@ -35,9 +35,9 @@ resume.onclick=()=>{Object.assign(opt,saved.opt);for(let k in fields)document.ge
 restart.onclick=()=>{location.reload()}
 settings.onclick=()=>pause();back.onclick=play
 full.onclick=()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>warn('無法全螢幕'))}
-function mapView(){let x=zoom===1?80:car.x,z=zoom===1?-590:car.z;drawMap(chart.getContext('2d'),620,.41*zoom,x,z);return {x,z}}
-plus.onclick=()=>{zoom=min(8,zoom*2);mapView()};minus.onclick=()=>{zoom=max(1,zoom/2);mapView()}
-chart.onclick=e=>{let {x,z}=mapView();x+=(e.offsetX/chart.clientWidth-.5)*620/(.41*zoom);z+=(e.offsetY/chart.clientHeight-.5)*620/(.41*zoom);let d=n=>hypot(n.x-x,n.z-z);dest=nodes.slice().sort((a,b)=>d(a)-d(b))[0];NavigationSystem();mapView()}
+function mapView(){let x=zoom===1?80:car.x,z=zoom===1?-1780:car.z;drawMap(chart.getContext('2d'),620,.151*zoom,x,z);return {x,z}}
+plus.onclick=()=>{zoom=min(32,zoom*2);mapView()};minus.onclick=()=>{zoom=max(1,zoom/2);mapView()}
+chart.onclick=e=>{let {x,z}=mapView();x+=(e.offsetX/chart.clientWidth-.5)*620/(.151*zoom);z+=(e.offsetY/chart.clientHeight-.5)*620/(.151*zoom);let d=n=>hypot(n.x-x,n.z-z);dest=nodes.slice().sort((a,b)=>d(a)-d(b))[0];NavigationSystem();mapView()}
 clearRoute.onclick=()=>{dest=null;NavigationSystem();mapView()}
 onkeydown=e=>{
  let k=({ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'})[e.code]||e.code
@@ -56,6 +56,7 @@ onkeydown=e=>{
  case 'KeyK':lights=lights===2?1:2;break
  case 'KeyC':chase=!chase;break
  case 'KeyF':full.click();break
+ case 'KeyN':enterPass();save();break
  case 'KeyB':returnCity();save();break
  case 'KeyI':hud.hidden=!hud.hidden;break}}
 onkeyup=e=>keys[({ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'})[e.code]||e.code]=false
@@ -70,6 +71,9 @@ function resize(){camera.aspect=innerWidth/innerHeight;
  camera.updateProjectionMatrix();renderer.setPixelRatio(min(devicePixelRatio,cfg.resolution[opt.quality]));renderer.setSize(innerWidth,innerHeight,false);glass.width=innerWidth;glass.height=innerHeight;renderer.shadowMap.enabled=opt.quality>0;renderer.shadowMap.autoUpdate=false}
 onresize=()=>{resize();render(0)}
 function render(dt){
+ const s=gateZ-car.z
+ if(s>0&&((s>310&&s<355)||(s>1486&&s<1530))&&!lights)warn('前方隧道 · L 開啟車燈')
+
  CameraController();WeatherSystem(dt);TrafficLightController()
  if(frame%5===0||!dt)NavigationSystem()
  if(opt.mode>=3&&!dest){
@@ -79,7 +83,7 @@ function render(dt){
  hint=ok?(car.gear==='P'?'停車完成':'停穩後按 P'):(reverse?'北側黃格・車頭朝南 ':'東側黃格・車身朝東西 ')+Math.round(d)+' m'
  }
  CockpitController()
- guide.textContent=(clock<warnUntil?warning:car.gear==='R'?'倒車中 · S 煞停 · 停穩按 R 回 D':hint)+'   ·   '+car.gear+'  '+Math.round(abs(car.v)*3.6)+' km/h'
+ guide.textContent=(car.z<gateZ?'台 8　'+passSection(gateZ-car.z).km.toFixed(1)+' km　':'')+(clock<warnUntil?warning:car.gear==='R'?'倒車中 · S 煞停 · 停穩按 R 回 D':hint)+'   ·   '+car.gear+'  '+Math.round(abs(car.v)*3.6)+' km/h'
  for(let q of chunks){let d=hypot(q.x-car.x,q.z-car.z);q.root.visible=d<scene.fog.far+130;q.detail.visible=d<155}
  for(let s of signals)for(let o of s.bulbs)o.visible=hypot(s.x-car.x,s.z-car.z)<170
  if(!chase){cab.visible=false;dome.visible=false;scene.background.copy(scene.fog.color)

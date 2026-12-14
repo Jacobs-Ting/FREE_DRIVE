@@ -59,7 +59,7 @@ function chunk(x,z,fn){
 function put(m,x,y,z,w,h,d,a=0,fine=false,geo=cube){
  let key=m.id+'-'+fine+geo.id;if(!batch.has(key))batch.set(key,{material:m,geo,items:[],fine})
  dummy.position.set(x,y,z);dummy.rotation.set(0,a,0);dummy.scale.set(w,h,d);dummy.updateMatrix();batch.get(key).items.push(dummy.matrix.clone())}
-function tree(x,z){let h=4+rand()*4;put(wood,x,h*.32,z,.32,h*.64,.32);for(let k=-1;k<=1;k++)put(leaf[Math.floor(rand()*4)],x+k,h*.76-abs(k),z,1.8,h*.36,2,rand(),false,ball)}
+function tree(x,z){if(z< -1304&&abs(x-78)<12)return;let h=4+rand()*4;put(wood,x,h*.32,z,.32,h*.64,.32);for(let k=-1;k<=1;k++)put(leaf[Math.floor(rand()*4)],x+k,h*.76-abs(k),z,1.8,h*.36,2,rand(),false,ball)}
 function building(x,z,w,d,f){
  let i=Math.floor(rand()*8),h=f*3.25
  solids.push([x,z,w/2,d/2])
@@ -224,7 +224,7 @@ function road(e){
  if(z<-480){at(wood,5,4,0,.19,8,.19);at(steel,5,7.9,0,.04,.04,l+2);for(let i=0;i<8;i++){let X=x+(rand()-.5)*110,Z=z+(rand()-.5)*45;if(nearest(X,Z).d>10)tree(X,Z)}}
 }
 function WorldManager(){
- mesh(scene,grass,0,-.16,-520,2500,.2,3200).receiveShadow=true
+ mesh(scene,grass,0,-.16, -120,2500,.2,2420).receiveShadow=true
  for(let n of nodes)chunk(n.x,n.z,()=>intersection(n))
  for(let e of edges)chunk(e.a.x,e.a.z,()=>road(e))
  for(let j=-1;j<4;j++)for(let i=-2;i<2;i++){
@@ -249,7 +249,7 @@ function WorldManager(){
  put(yellow,165.5+i*1.5,.023,-321,.16,.01,6)
  put(yellow,194,.023,-295.8+i*1.4,6,.01,.16);put(yellow,194+i*3,.023,-295.8,.16,.01,2.8)}
  })
- for(let i=0;i<74;i++){let a=i*2.4;mesh(scene,leaf[i%4],580*cos(a),-42,-550+1070*sin(a),165,130+rand()*200,210,ball)}
+ for(let i=0;i<74;i++){let a=i*2.4;if(sin(a)<-.65&&abs(cos(a))<.67)continue;mesh(scene,leaf[i%4],580*cos(a),-42,-550+1070*sin(a),165,130+rand()*200,210,ball)}
 }
 WorldManager()
 

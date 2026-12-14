@@ -1,4 +1,4 @@
-const car={x:5,z:82,a:0,v:0,steer:0,gear:'D'},keys={},traffic=[],people=[]
+const car={trip:0,load:0,x:5,z:82,a:0,v:0,steer:0,gear:'D'},keys={},traffic=[],people=[]
 let clock=0,warning='',warnUntil=0,rain=0,turn=0,look=0,chase=false,lights=0,wiper=false,dest=null,route=[],hint='',rpm=800
 function warn(s){warning=s;warnUntil=clock+2}
 function blocked(x,z){
@@ -10,7 +10,8 @@ function blocked(x,z){
  for(let p of people)if(hypot(p.position.x-x,p.position.z-z)<1.32)return '請禮讓行人'
  for(let p of traffic)if(p.o.visible&&hypot(p.o.position.x-x,p.o.position.z-z)<2.45)return '注意車距'
  if(abs(x)<1.36&&z>-106&&z<102&&abs(z-B*Math.round(z/B))>14)return '中央分隔島'
- if(abs(x)>272||z>128||z>=-120&&abs(x)>248||z< -1330)return '地圖邊界'
+ if(z<gateZ-12)return passBarrier(x,z)
+ if(abs(x)>272||z>128||z>=-120&&abs(x)>248)return '地圖邊界'
 }
 function returnCity(){
  Object.assign(car,{x:5.25,z:82,a:0,v:0,steer:0,gear:'D'})
@@ -28,11 +29,14 @@ function VehiclePhysics(dt){
   else F*=.68*clamp((5.5-v)/.9,0,1)
  }
  let drag=.44*v*v+m*(on?.15:1.5)+min(mu*m*9.81,cfg.brake*(keys.Space||!dir?1:brake))
- let u=p.v+dt*F/m
+ let u=p.v+dt*(F/m-9.81*gradeAt(p.z)*cos(p.a))
  u=Math.sign(u)*max(0,abs(u)-dt*drag/m)
  let a=p.a+dt*u*clamp(Math.tan(p.steer*.56/(1+v*v*.006))/cfg.base,-mu*9.81/(v*v+.01),mu*9.81/(v*v+.01))
  let x=p.x+sin(a)*u*dt,z=p.z-cos(a)*u*dt,hit=blocked(x+sin(a)*Math.sign(u),z-cos(a)*Math.sign(u))
  if(hit&&u){warn(hit);p.v=0}else Object.assign(p,{x,z,a,v:u})
+ car.trip+=abs(p.v)*dt
+ const demand=(keys.Space||brake>.02)&&v>.1?-max(+!!keys.Space,brake):dir&&gas?gas*(.45+.55*min(1,v/14)):0
+ car.load+=(demand-car.load)*(1-Math.exp(-dt*7))
  rpm=800+v*280/(1+Math.floor(v/10)*.63)+gas*640
 }
 function greenFor(ns){let t=clock%32;return ns?t<14:t>=16&&t<30}
@@ -86,7 +90,7 @@ function pose(p){
 const highStreet=edges.find(e=>e.a.x===0&&e.b.x===0&&e.a.z===120&&e.b.z===0)
 const arrivals=new Map([[3,36],[10,67],[17,61],[2,88]])
 for(let i=0;i<44;i++){
- let e=arrivals.has(i)?highStreet:edges[(i*17)%edges.length],p={a:i%2?e.b:e.a,b:i%2?e.a:e.b,t:arrivals.get(i)??e.l*.39,l:e.l,w:e.width,o:auto(i),v:0};pose(p);traffic.push(p)}
+ let e=i===7?pass[24].links[1]:i===14?pass[63].links[1]:arrivals.has(i)?highStreet:edges[(i*17)%baseEdgeCount],p={a:i%2?e.b:e.a,b:i%2?e.a:e.b,t:arrivals.get(i)??e.l*.39,l:e.l,w:e.width,o:auto(i),v:0};pose(p);traffic.push(p)}
 function TrafficAI(dt){
  for(let [i,p] of traffic.entries()){
  let o=p.o;o.visible=i<cfg.traffic[opt.density];if(!o.visible)continue
@@ -96,12 +100,12 @@ function TrafficAI(dt){
  check(car.x,car.z)
  for(let q of traffic)if(q!==p&&q.o.visible)check(q.o.position.x,q.o.position.z)
  for(let q of people)check(q.position.x,q.position.z)
- if(p.b.links.length>=3&&left>12&&left<38&&(!greenFor(abs(cos(a))>.7)||!greenForFuture(abs(cos(a))>.7,2)))goal=min(goal,max(0,(left-16)*.85))
+ if(p.b!==passGate&&p.b.links.length>=3&&left>12&&left<38&&(!greenFor(abs(cos(a))>.7)||!greenForFuture(abs(cos(a))>.7,2)))goal=min(goal,max(0,(left-16)*.85))
  p.v+=clamp(goal-p.v,-dt*7,dt*2);p.t+=dt*p.v
  if(left<29&&left>11&&p.b.links.length>2){
  for(let q of traffic)if(q!==p&&q.o.visible&&q.b===p.b&&q.l-q.t<=11&&q.l-q.t> -11){p.t=min(p.t,p.l-11.01);break}}
  if(p.t>=p.l+11){p.t-=p.l;Object.assign(p,p.next);p.next=null}
- pose(p)}}
+ pose(p);o.position.y=heightAt(o.position.z);o.rotation.order="YXZ";o.rotation.x=Math.atan(gradeAt(o.position.z)*cos(o.rotation.y))}}
 function greenForFuture(ns,d){let t=(clock+d)%32;return ns?t<14:t>=16&&t<30}
 for(let i=0;i<22;i++){
  let p=group(scene),shirt=mat([0x974e37,0xe2d7b2,0x394762,0x477d72][i%4]);mesh(p,shirt,0,1.08,0,.46,.7,.28);mesh(p,wood,0,1.61,0,.17,.21,.18,ball)
@@ -118,7 +122,7 @@ function PedestrianAI(){people.forEach((p,i)=>{let t=clock+i*4
  p.children[2].rotation.x=.46*sin(t*7);p.children[3].rotation.x=-.46*sin(t*7)})}
 function NavigationSystem(){
  let {e,t}=nearest(car.x,car.z),start=t<.5?e.a:e.b
- if(!dest){hint='自由駕駛';route=[];return}
+ if(!dest){hint=car.z<gateZ?'中橫 · '+passName(gateZ-car.z):'自由駕駛';route=[];return}
  let dist=nodes.map(()=>Infinity),prev=[],q=nodes.slice();dist[dest.id]=0
  while(q.length){q.sort((a,b)=>dist[b.id]-dist[a.id]);let n=q.pop()
  for(let edge of n.links){let v=edge.a===n?edge.b:edge.a,d=dist[n.id]+edge.l;if(d<dist[v.id]){dist[v.id]=d;prev[v.id]=n}}}
@@ -126,11 +130,14 @@ function NavigationSystem(){
  route=[start];while(prev[start.id])route.push(start=prev[start.id])
  let n=route[0],b=route[1],d=hypot(n.x-car.x,n.z-car.z),angle=b?Math.atan2(b.x-n.x,n.z-b.z)-car.a:0
  hint=Math.round(d)+' m　'+(!b?'目的地':cos(angle)>.78?'直行':sin(angle)>0?'右轉':'左轉')
+ if(e.mountain&&b&&route.every(n=>n.km!==undefined))hint=Math.round(dist[route[0].id]+d)+' m　'+(cos(angle)<-.71?'迴轉':passName(gateZ-car.z))
  if(d<12&&!b){dest=null;warn('已抵達目的地')}}
 function drawMap(g,w,scale,x,z){
  g.fillStyle='#142933';g.fillRect(0,0,w,w);g.save();g.translate(w/2,w/2);g.scale(scale,scale);g.translate(-x,-z);g.lineCap='round'
  function line(a,b,c,width){g.strokeStyle=c;g.lineWidth=width/scale;g.beginPath();g.moveTo(a.x,a.z);g.lineTo(b.x,b.z);g.stroke()}
- for(let e of edges)line(e.a,e.b,'#698087',4)
+ for(let e of edges)line(e.a,e.b,e.mountain?'#6ccdb0':'#698087',4)
  route.forEach((n,i)=>line(route[i-1]||car,n,'#55f6ce',6))
  for(let n of nodes){g.fillStyle=n===dest?'#ff9356':'#b4c9c6';g.beginPath();g.arc(n.x,n.z,(n===dest?10:3)/scale,0,2*pi);g.fill()}
+ if(w>400)for(let [n,name] of [[passGate,'中橫入口'],[pass[44],'望溪停車灣'],[summit,'雲海觀景台'],[nodes[7],'青禾市']]){
+  g.save();g.translate(n.x,n.z);g.scale(1/scale,1/scale);g.fillStyle='#ffdb91';g.font='bold 17px system-ui';g.fillText(name,14,5);g.restore()}
  g.translate(car.x,car.z);g.rotate(car.a);g.scale(1/scale,1/scale);g.fillStyle='#ffe7a0';g.beginPath();g.moveTo(0,-15);g.lineTo(10,11);g.lineTo(0,6);g.lineTo(-10,11);g.fill();g.restore()}
