@@ -1,24 +1,96 @@
 const rig=group(scene),cab=group(rig),trim=mat(0x34393e),leather=mat(0x171c21),alloy=mat(0x868c91),plane=new T.PlaneGeometry(),dial=paint(1200,500,()=>{}),gps=paint(680,320,()=>{})
 function panelMesh(m,x,y,z,w,h){return mesh(cab,m,x,y,z,w,h,1,plane)}
-mesh(cab,leather,.36,-.61,-.86,2.58,.49,.58)
-mesh(cab,trim,.36,-.37,-.86,2.56,.08,.53)
-mesh(cab,alloy,.36,-.438,-.564,2.53,.016,.012)
-mesh(cab,leather,0,-.203,-.584,.456,.201,.054)
-const clusterSurface=panelMesh(flat(0xffffff,dial),0,-.203,-.555,.44,.18333)
+// Continuous, sculpted dashboard with a recessed driver display.
+const pad=mat(0x262c33,null,.9),satin=mat(0x909ba4,null,.42),piano=mat(0x090e13,null,.22)
+const accent=flat(0x58c0c9),slat=mat(0x46505b,null,.6)
+const weave=mat(0xffffff,paint(512,128,(g,w,h)=>{
+ g.fillStyle='#38424a';g.fillRect(0,0,w,h)
+ for(let j=0;j<h;j+=4)for(let i=0;i<w;i+=8){
+ g.fillStyle='#4c555d';g.fillRect(i+j%8,j,4,2)
+ g.fillStyle='#252d36';g.fillRect(i+(j+4)%8,j,4,2)}
+}))
+weave.map.wrapS=T.RepeatWrapping;weave.map.repeat.x=8
+for(let m of [pad,slat,satin,weave,piano])m.emissive.copy(m.color).multiplyScalar(m===weave?.009:.085)
+function skin(material,profile,from=-.68,to=1.34){
+ const vertices=[],uvs=[],triangles=[]
+ const samples=100,n=profile.length
+ for(let i=0;i<=samples;i++){
+  const x=from+(to-from)*i/samples
+  const profileLift=.059*Math.exp(-((x/.227)**4))+.023*Math.exp(-(((x-.46)/.225)**6))
+  const wrap=.052*((x-.3)**2)
+  for(let j=0;j<n;j++){
+   const [y,z,lift=0,curve=1]=profile[j]
+   vertices.push(x,y+profileLift*lift,z+curve*wrap)
+   uvs.push(i/samples,1-j/(n-1))
+   if(i&&j){let k=i*n+j;triangles.push(k-n-1,k-n,k,k-n-1,k,k-1)}
+  }
+ }
+ const geometry=new T.BufferGeometry()
+ geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+ geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2))
+ geometry.setIndex(triangles);geometry.computeVertexNormals()
+ material.side=T.DoubleSide
+ const surface=new T.Mesh(geometry,material);cab.add(surface);return surface
+}
+skin(pad,[[-.264,-1.14],[-.228,-1.01,.12],[-.202,-.866,.6],[-.186,-.759,.93],[-.179,-.688,1],[-.179,-.636,1],[-.182,-.61,1],[-.189,-.603,1],[-.196,-.609,1],[-.2,-.646,1]])
+skin(piano,[[-.193,-.675,1],[-.233,-.674,.52],[-.308,-.65,0]])
+skin(satin,[[-.19,-.602,1],[-.193,-.603,1]])
+skin(pad,[[-.304,-.675],[-.302,-.619],[-.307,-.573],[-.314,-.553],[-.326,-.546]])
+skin(accent,[[-.325,-.545],[-.328,-.545]])
+skin(weave,[[-.328,-.547],[-.341,-.54],[-.367,-.537],[-.383,-.544],[-.389,-.56]])
+skin(satin,[[-.385,-.545],[-.389,-.548]])
+skin(leather,[[-.388,-.549],[-.41,-.568],[-.482,-.602],[-.66,-.662],[-.78,-.79]])
+const clusterSurface=panelMesh(flat(0xffffff,dial),0,-.212,-.64,.276,.115)
+clusterSurface.rotation.x=-.20
 const drawInstruments=instrumentPanel(dial.image)
 dial.generateMipmaps=false;dial.minFilter=T.LinearFilter
-const consoleFrame=mesh(cab,black,.415,-.26,-.554,.393,.202,.034)
-const consoleScreen=panelMesh(flat(0xffffff,gps),.415,-.26,-.534,.37,.174)
-// Keep the whole rim beneath the elevated instrument binnacle.
-const wheel=group(cab,0,-.439,-.516)
-wheel.scale.setScalar(.79)
-wheel.rotation.x=-.025
+const consoleMount=group(cab,.484,-.235,-.56)
+consoleMount.rotation.set(-.18,-.14,0,'YXZ')
+const consoleScreen=mesh(consoleMount,flat(0xffffff,gps),0,0,0,.279,.1313,1,plane)
+function surround(parent,w,h,r,z,m,thickness){
+ const path=new T.Shape()
+ path.moveTo(-w/2+r,-h/2);path.lineTo(w/2-r,-h/2)
+ path.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);path.lineTo(w/2,h/2-r)
+ path.quadraticCurveTo(w/2,h/2,w/2-r,h/2);path.lineTo(-w/2+r,h/2)
+ path.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);path.lineTo(-w/2,-h/2+r)
+ path.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2)
+ return mesh(parent,m,0,0,z,1,1,1,new T.ExtrudeGeometry(path,{depth:thickness,bevelSize:.0018,bevelThickness:.001,bevelSegments:3}))
+}
+surround(consoleMount,.299,.144,.022,-.026,piano,.023)
+const binnacle=group(cab,0,-.212,-.64);binnacle.rotation.x=-.2
+surround(binnacle,.315,.137,.046,-.023,piano,.02)
+function vent(x,y,z,w,h){
+ const o=group(cab,x,y,z)
+ surround(o,w+.008,h+.008,.016,-.015,satin,.008)
+ surround(o,w,h,.013,-.008,piano,.006)
+ for(let j=-1;j<=1;j++)mesh(o,slat,0,j*h*.225,.003,w-.015,.004,.009)
+ for(let t of [-1,1])mesh(o,satin,t*w*.25,0,.009,.029,.006,.012)
+ mesh(o,trim,0,0,.008,.007,h-.003,.01)
+}
+vent(-.405,-.261,-.609,.207,.059)
+vent(.823,-.259,-.601,.256,.061)
+vent(.444,-.438,-.536,.29,.06)
+mesh(cab,trim,.422,-.611,-.51,.365,.315,.118).rotation.x=-.32
+for(let x of [.344,.502]){
+ const knob=group(cab,x,-.507,-.399)
+ mesh(knob,slat,0,0,0,1,1,1,new T.CylinderGeometry(.029,.029,.024,36)).rotation.x=pi/2
+ mesh(knob,satin,0,0,.014,1,1,1,new T.TorusGeometry(.025,.002,8,40))
+ mesh(knob,accent,0,.017,.015,.002,.009,.002)
+}
+mesh(cab,leather,.32,-.705,-.748,2.1,.72,.09)
+mesh(cab,black,.32,-.827,-.19,2.1,.06,1.2)
+mesh(cab,piano,.32,-.307,-.773,2.1,.178,.053)
+for(let x of [-.672,1.32])mesh(cab,trim,x,-.567,-.62,.17,.736,.38)
+mesh(cab,leather,0,-.302,-.511,.104,.065,.226).rotation.x=-.39
+const wheel=group(cab,0,-.229,-.365)
+wheel.scale.setScalar(1.03)
+wheel.rotation.x=-.035
 const rotor=group(wheel)
 const grip=mat(0x333b44,null,.57),silver=mat(0xc7d4dc,null,.39)
 grip.emissive.setHex(0x11161b);silver.emissive.setHex(0x313d46)
 const rim=mesh(rotor,grip,0,0,0,1,1,1,new T.TorusGeometry(.174,.020,18,104))
 mesh(rotor,alloy,0,0,.011,1,1,1,new T.TorusGeometry(.158,.0014,6,96))
-mesh(rotor,flat(0x95e5ed),0,.174,0,.012,.041,.041)
+mesh(rotor,flat(0x95e5ed),0,0,0,1,1,1,new T.TorusGeometry(.174,.0204,18,6,.042)).rotation.z=pi/2-.021
 for(let a of [1.69,-1.69,pi]){
  let spoke=group(rotor);spoke.rotation.z=a
  mesh(spoke,silver,0,.108,0,.061,.13,.024)
@@ -28,7 +100,7 @@ for(let a of [1.69,-1.69,pi]){
   mesh(spoke,alloy,0,.109+j*.019,.026,.013,.002,.002)
  }
 }
-const hub=mesh(rotor,grip,0,0,.011,.086,.074,.038,new T.SphereGeometry(1,32,20))
+const hub=mesh(rotor,grip,0,0,.011,.082,.062,.035,new T.SphereGeometry(1,32,20))
 mesh(rotor,silver,0,0,.049,1,1,1,new T.TorusGeometry(.022,.003,8,40))
 mesh(rotor,silver,0,0,.05,.019,.019,.004).rotation.z=pi/4
 for(let s of [-1,1]){
@@ -36,7 +108,7 @@ for(let s of [-1,1]){
  mesh(cab,trim,x,.025,-.735,.095,1.16,.105).rotation.x=.51
  mesh(cab,leather,x,-.52,-.06,.12,.61,1.52)
  mesh(cab,alloy,x-s*.067,-.31,-.15,.012,.026,.42)
- for(let i=0;i<6;i++)mesh(cab,black,s<0?-.407:.89,-.362+i*.014,-.584,.16,.008,.04)
+ mesh(cab,accent,x-s*.068,-.281,-.154,.006,.004,.84)
 }
 mesh(cab,trim,.32,.51,-.48,2.28,.13,1.5)
 mesh(cab,trim,.77,-.32,.19,.56,1,.23)

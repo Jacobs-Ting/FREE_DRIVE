@@ -65,9 +65,9 @@ onpointermove=e=>{if(active&&drag===null)document.body.style.cursor=consolePoint
 onpointerup=()=>drag=null
 onblur=()=>{drag=null;if(active)pause()};onpagehide=save
 function resize(){camera.aspect=innerWidth/innerHeight;
- const fit=clamp((camera.aspect*.385-.22)/.38,.45,1)
- for(let [obj,w,h] of [[consoleFrame,.393,.202],[consoleScreen,.37,.174]]){
- obj.position.x=.222+.193*fit;obj.scale.set(w*fit,h*fit, obj.scale.z)}
+ const fit=clamp((camera.aspect*.438-.345)/.279,.5,1)
+ consoleMount.position.x=.345+.1395*fit
+ consoleMount.scale.set(fit,fit,1)
  camera.updateProjectionMatrix();renderer.setPixelRatio(min(devicePixelRatio,cfg.resolution[opt.quality]));renderer.setSize(innerWidth,innerHeight,false);glass.width=innerWidth;glass.height=innerHeight;renderer.shadowMap.enabled=opt.quality>0;renderer.shadowMap.autoUpdate=false}
 onresize=()=>{resize();render(0)}
 function render(dt){

@@ -25,6 +25,14 @@ for(const width of [1024,1148,1280,1920]){
  }
  }
  car.v=0;car.steer=0;keys.KeyS=false
+ render(0)
+ for(let x of [-.47,0,.47])for(let y of [-.45,0,.45]){
+  const point=consoleScreen.localToWorld(new V(x,y,0)),eye=camera.getWorldPosition(new V())
+  const projected=point.clone().project(camera)
+  assert(abs(projected.x)<1&&abs(projected.y)<1,'Display clipped')
+  const hit=new T.Raycaster(eye,point.sub(eye).normalize()).intersectObject(cab,true)[0]
+  assert(hit.object===consoleScreen,'Console blocked '+[x,y,width])
+ }
 
  innerWidth=width;resize();render(0)
  for(let x of [-.46,-.29,0,.29,.46])for(let y of [-.44,0,.44]){
